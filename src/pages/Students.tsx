@@ -1,0 +1,87 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { db, today, br } from '../lib/supabase'
+import Progress from './Progress'
+import { type Student, status, lastEnd, Tag, Avatar } from '../ui'
+
+export default function Students({ uid }: { uid: string }) {
+  const [list, setList] = useState<Student[]>([])
+  const [view, setView] = useState('list') // 'list', 'new' ou id do aluno
+  const [q, setQ] = useState('')
+  const [filter, setFilter] = useState('Todos')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function load() {
+    const { data, error } = await db.from('students').select('*, student_subscriptions(*)').order('name')
+    if (error) setMsg('Erro ao carregar alunos.')
+    else setList(data as Student[])
+  }
+  useEffect(() => { load() }, [])
+  const open = (v: string) => { setView(v); setMsg(''); scrollTo(0, 0) }
+
+  async function submit(e: FormEvent<HTMLFormElement>, table: string, extra: object) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const values: Record<string, unknown> = Object.fromEntries(new FormData(form))
+    if (table === 'students') {
+      values.cpf = String(values.cpf).replace(/\D/g, '')
+      values.email = String(values.email).trim().toLowerCase()
+      if (String(values.cpf).length !== 11) return setMsg('O CPF precisa ter 11 números.')
+    } else if (String(values.ends_on) < String(values.starts_on)) return setMsg('O vencimento deve ser depois do início.')
+    setBusy(true)
+    const { error } = await db.from(table).insert({ ...values, ...extra })
+    setBusy(false)
+    if (error) return setMsg(error.code === '23505' ? 'E-mail ou CPF já cadastrado.' : `Não salvou: ${error.message}`)
+    form.reset()
+    await load()
+    if (table === 'students') setView('list')
+    setMsg(table === 'students' ? 'Aluno cadastrado.' : 'Pagamento registrado.')
+  }
+
+  const student = list.find(s => s.id === view)
+  if (view === 'new') return <section className="stack">
+    <button className="justify-self-start" onClick={() => open('list')}>Voltar</button>
+    <h1>Cadastrar aluno</h1>
+    <form className="card stack" onSubmit={e => submit(e, 'students', { personal_id: uid })}>
+      <input name="name" placeholder="Nome" required />
+      <input name="email" type="email" placeholder="E-mail" required />
+      <input name="phone" type="tel" placeholder="Celular com DDD" minLength={10} required />
+      <input name="cpf" inputMode="numeric" placeholder="CPF" required />
+      <button className="pri big" disabled={busy}>Salvar aluno</button>
+    </form>
+    <p role="status">{msg}</p>
+  </section>
+
+  if (student) return <section className="stack">
+    <button className="justify-self-start" onClick={() => open('list')}>Voltar</button>
+    <div className="row sp"><h1>{student.name}</h1><Tag s={status(student)} /></div>
+    <div className="card"><h3>Dados pessoais</h3><p className="m">{student.email}<br />{student.phone}<br />CPF: {student.cpf}</p><a className="wa" href={`https://wa.me/55${student.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">Conversar no WhatsApp</a></div>
+    <form className="card stack" onSubmit={e => submit(e, 'student_subscriptions', { student_id: student.id })}>
+      <h3>Registrar pagamento</h3>
+      <label className="m">Plano<input name="plan_name" defaultValue="Mensal" required /></label>
+      <label className="m">Valor (R$)<input name="amount" type="number" step="0.01" min="0" required /></label>
+      <label className="m">Data do pagamento<input name="paid_at" type="date" defaultValue={today()} required /></label>
+      <label className="m">Início<input name="starts_on" type="date" defaultValue={today()} required /></label>
+      <label className="m">Vencimento<input name="ends_on" type="date" required /></label>
+      <button className="pri big" disabled={busy}>Confirmar pagamento</button>
+      <p role="status">{msg}</p>
+    </form>
+    <h2>Progresso do aluno</h2><Progress studentId={student.id} />
+    <h2>Histórico de renovações</h2>
+    {!student.student_subscriptions.length && <p className="m">Nenhum pagamento registrado.</p>}
+    {student.student_subscriptions.map(x => <div className="li" key={x.id}><span>{x.plan_name}<br /><span className="m">{br(x.starts_on)} a {br(x.ends_on)}</span></span><b>R$ {Number(x.amount).toFixed(2)}</b></div>)}
+  </section>
+
+  const shown = list.filter(s => s.name.toLowerCase().includes(q.toLowerCase()) && (filter === 'Todos' || status(s) === filter))
+  return <section className="stack">
+    <h1>Alunos</h1>
+    <button className="pri big" onClick={() => open('new')}>Cadastrar aluno</button>
+    <input placeholder="Buscar por nome" value={q} onChange={e => setQ(e.target.value)} />
+    <div className="row">{['Todos', 'Ativo', 'Vencendo', 'Vencido', 'Sem plano'].map(f => <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{f}</button>)}</div>
+    <p role="status">{msg}</p>
+    {!shown.length && <p className="m">Nenhum aluno encontrado.</p>}
+    <div>{shown.map(s => <div className="li" key={s.id}>
+      <div className="row"><Avatar name={s.name} /><div><b>{s.name}</b><div className="m">{s.student_subscriptions.length ? `Vence em ${br(lastEnd(s))}` : 'Sem pagamento registrado'}</div><Tag s={status(s)} /></div></div>
+      <button onClick={() => open(s.id)}>Ver perfil</button>
+    </div>)}</div>
+  </section>
+}
