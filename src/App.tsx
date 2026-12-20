@@ -26,7 +26,7 @@ export default function App() {
   if (!role) return <p className="p-6">Carregando…</p>
   return (
     <main className="app">
-      <button className="float-right" onClick={() => db.auth.signOut()}>Sair</button>
+      <header className="topbar"><b className="n" style={{ fontSize: 20 }}>Decillion</b><button onClick={() => db.auth.signOut()}>Sair</button></header>
       {role === 'erro' && <p>Não foi possível carregar seu perfil. Entre novamente.</p>}
       {role === 'student' && <StudentHome />}
       {role === 'personal' && <>
