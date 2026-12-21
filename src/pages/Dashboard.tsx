@@ -8,7 +8,7 @@ export default function Dashboard() {
   const [catalog, setCatalog] = useState(0)
   const [error, setError] = useState(false)
   useEffect(() => {
-    db.from('students').select('*, student_subscriptions(*)').then(r => r.error ? setError(true) : setList(r.data as Student[]))
+    db.from('students').select('*, student_subscriptions(*)').then(r => r.error ? setError(true) : setList((r.data as Student[]).filter(s => !s.archived_at)))
     db.from('training_plans').select('id', { count: 'exact', head: true }).then(r => setPlans(r.count ?? 0))
     db.from('catalog_exercises').select('id', { count: 'exact', head: true }).then(r => setCatalog(r.count ?? 0))
   }, [])

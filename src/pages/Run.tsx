@@ -44,6 +44,7 @@ export default function Run({ studentId, plan, items, onExit }: { studentId: str
     }
     const v = vals[k] ?? def(x), reps = Number(v[1])
     if (!(reps > 0)) return setMsg(x.duration_min ? 'Informe os minutos feitos.' : 'Informe as repetições feitas.')
+    if (!x.duration_min && (v[0].trim() === '' || !(Number(v[0].replace(',', '.')) >= 0))) return setMsg('Informe a carga em kg. Use 0 se for só com o peso do corpo.')
     const r = await db.from('workout_set_logs').upsert({ session_id: sid, item_position: x.position, item_name: x.name, set_number: n,
       load_kg: x.duration_min || !v[0] ? null : Number(v[0].replace(',', '.')), reps: x.duration_min ? null : reps, minutes: x.duration_min ? reps : null }, { onConflict: 'session_id,item_position,set_number' })
     if (r.error) return setMsg(`Não foi possível salvar: ${r.error.message}`)

@@ -1,6 +1,6 @@
 import { db, today } from './lib/supabase'
 export type Sub = { id: string; paid_at?: string; plan_name: string; amount: number; starts_on: string; ends_on: string }
-export type Student = { id: string; name: string; email: string; phone: string; cpf: string; student_subscriptions: Sub[] }
+export type Student = { user_id?: string | null; archived_at?: string | null; id: string; name: string; email: string; phone: string; cpf: string; student_subscriptions: Sub[] }
 export const lastEnd = (s: Student) => s.student_subscriptions.map(x => x.ends_on).sort().pop() ?? ''
 export function status(s: Student) {
   const now = today()

@@ -10,6 +10,7 @@ export default function Students({ uid }: { uid: string }) {
   const [filter, setFilter] = useState('Todos')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [edit, setEdit] = useState(false)
   async function load() {
     const { data, error } = await db.from('students').select('*, student_subscriptions(*)').order('name')
     if (error) setMsg('Erro ao carregar alunos.')
@@ -37,6 +38,29 @@ export default function Students({ uid }: { uid: string }) {
     setMsg(table === 'students' ? 'Aluno cadastrado.' : 'Pagamento registrado.')
   }
 
+  async function invite(s: Student) {
+    setBusy(true); setMsg('')
+    const { data, error } = await db.functions.invoke('invite-student', { body: { student_id: s.id, redirect_to: location.origin } })
+    setBusy(false)
+    if (error) { const b = await (error as any).context?.json?.().catch(() => null); return setMsg(b?.error ?? 'Não foi possível enviar o convite.') }
+    setMsg(data?.ok ? `Convite enviado para ${s.email}.` : 'Não foi possível enviar o convite.')
+  }
+  async function archive(s: Student, on: boolean) {
+    if (on && !confirm(`Arquivar ${s.name}? O acesso do aluno será bloqueado e o histórico continua guardado.`)) return
+    const { error } = await db.from('students').update({ archived_at: on ? new Date().toISOString() : null }).eq('id', s.id)
+    if (error) return setMsg('Não foi possível atualizar o aluno.')
+    await load(); setMsg(on ? 'Aluno arquivado.' : 'Aluno reativado.')
+    if (on) open('list')
+  }
+  async function saveEdit(e: FormEvent<HTMLFormElement>, s: Student) {
+    e.preventDefault()
+    const v = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>, cpf = v.cpf.replace(/\D/g, '')
+    if (cpf.length !== 11) return setMsg('O CPF precisa ter 11 números.')
+    const { error } = await db.from('students').update({ name: v.name.trim(), phone: v.phone.trim(), cpf }).eq('id', s.id)
+    if (error) return setMsg(error.code === '23505' ? 'Este CPF já está cadastrado.' : 'Não foi possível salvar.')
+    setEdit(false); setMsg('Dados atualizados.'); load()
+  }
+
   const student = list.find(s => s.id === view)
   if (view === 'new') return <section className="stack">
     <button className="justify-self-start" onClick={() => open('list')}>Voltar</button>
@@ -55,6 +79,18 @@ export default function Students({ uid }: { uid: string }) {
     <button className="justify-self-start" onClick={() => open('list')}>Voltar</button>
     <div className="row sp"><h1>{student.name}</h1><Tag s={status(student)} /></div>
     <div className="card"><h3>Dados pessoais</h3><p className="m">{student.email}<br />{student.phone}<br />CPF: {student.cpf}</p><a className="wa" href={`https://wa.me/55${student.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">Conversar no WhatsApp</a></div>
+    <div className="card stack">
+      <div className="row sp"><h3>Acesso ao app</h3><span className={`tag ${student.user_id ? '' : 'Vencendo'}`}>{student.user_id ? 'Conta criada' : 'Convite pendente'}</span></div>
+      {msg && <p role="status">{msg}</p>}
+      {!student.user_id && <button className="pri" disabled={busy} onClick={() => invite(student)}>Enviar convite por e-mail</button>}
+      <button onClick={() => setEdit(!edit)}>{edit ? 'Cancelar edição' : 'Editar dados'}</button>
+      {edit && <form className="stack" onSubmit={e => saveEdit(e, student)}>
+        <input name="name" defaultValue={student.name} required />
+        <input name="phone" defaultValue={student.phone} minLength={10} required />
+        <input name="cpf" defaultValue={student.cpf} inputMode="numeric" required />
+        <button className="pri">Salvar dados</button></form>}
+      <button onClick={() => archive(student, !student.archived_at)}>{student.archived_at ? 'Reativar aluno' : 'Arquivar aluno'}</button>
+    </div>
     <form className="card stack" onSubmit={e => submit(e, 'student_subscriptions', { student_id: student.id })}>
       <h3>Registrar pagamento</h3>
       <label className="m">Plano<input name="plan_name" defaultValue="Mensal" required /></label>
@@ -63,7 +99,6 @@ export default function Students({ uid }: { uid: string }) {
       <label className="m">Início<input name="starts_on" type="date" defaultValue={today()} required /></label>
       <label className="m">Vencimento<input name="ends_on" type="date" required /></label>
       <button className="pri big" disabled={busy}>Confirmar pagamento</button>
-      <p role="status">{msg}</p>
     </form>
     <h2>Progresso do aluno</h2><Progress studentId={student.id} />
     <h2>Histórico de renovações</h2>
@@ -71,12 +106,12 @@ export default function Students({ uid }: { uid: string }) {
     {student.student_subscriptions.map(x => <div className="li" key={x.id}><span>{x.plan_name}<br /><span className="m">{br(x.starts_on)} a {br(x.ends_on)}</span></span><b>R$ {Number(x.amount).toFixed(2)}</b></div>)}
   </section>
 
-  const shown = list.filter(s => s.name.toLowerCase().includes(q.toLowerCase()) && (filter === 'Todos' || status(s) === filter))
+  const shown = list.filter(s => s.name.toLowerCase().includes(q.toLowerCase()) && (filter === 'Arquivados' ? !!s.archived_at : !s.archived_at && (filter === 'Todos' || status(s) === filter)))
   return <section className="stack">
     <h1>Alunos</h1>
     <button className="pri big" onClick={() => open('new')}>Cadastrar aluno</button>
     <input placeholder="Buscar por nome" value={q} onChange={e => setQ(e.target.value)} />
-    <div className="row">{['Todos', 'Ativo', 'Vencendo', 'Vencido', 'Sem plano'].map(f => <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{f}</button>)}</div>
+    <div className="row">{['Todos', 'Ativo', 'Vencendo', 'Vencido', 'Sem plano', 'Arquivados'].map(f => <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{f}</button>)}</div>
     <p role="status">{msg}</p>
     {!shown.length && <p className="m">Nenhum aluno encontrado.</p>}
     <div>{shown.map(s => <div className="li" key={s.id}>

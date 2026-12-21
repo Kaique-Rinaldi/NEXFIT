@@ -22,7 +22,7 @@ export default function Workouts({ uid }: { uid: string }) {
   useEffect(() => {
     load()
     fetchAll().then(setAll).catch(() => setMsg('Erro ao carregar exercícios.'))
-    db.from('students').select('id,name').order('name').then(r => setStudents(r.data ?? []))
+    db.from('students').select('id,name').is('archived_at', null).order('name').then(r => setStudents(r.data ?? []))
   }, [])
 
   const upd = (patch: Partial<Draft>) => setD(x => x && { ...x, ...patch })

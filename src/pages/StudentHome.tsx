@@ -3,6 +3,8 @@ import { db, today, br } from '../lib/supabase'
 import { Video, Anim } from '../ui'
 import Run from './Run'
 import Progress from './Progress'
+import Account from './Account'
+import InstallHint from '../InstallHint'
 
 type Item = { id: string; position: number; name: string; category: string; instructions: string; video_url: string; sets: number | null; reps: number | null; load_kg: number | null; rest_s: number | null; duration_min: number | null; notes: string }
 type Plan = { id: string; name: string; modality: string; training_plan_items: Item[] }
@@ -17,7 +19,7 @@ export default function StudentHome() {
   const [run, setRun] = useState(false)
   const [flash, setFlash] = useState('')
   useEffect(() => {
-    db.from('students').select('id, name, student_subscriptions(*)').maybeSingle().then(r => setMe(r.data))
+    db.from('students').select('id, name, archived_at, student_subscriptions(*)').maybeSingle().then(r => setMe(r.data))
     db.from('training_plans').select('id,name,modality,training_plan_items(*)').order('name').then(r => setPlans((r.data as Plan[]) ?? []))
   }, [])
   if (me === undefined) return <p>Carregando…</p>
@@ -53,9 +55,10 @@ export default function StudentHome() {
   }
 
   const subs: any[] = me.student_subscriptions
-  const current = subs.filter(s => s.starts_on <= today() && s.ends_on >= today()).sort((a, b) => b.ends_on.localeCompare(a.ends_on))[0]
+  const current = me.archived_at ? undefined : subs.filter(s => s.starts_on <= today() && s.ends_on >= today()).sort((a, b) => b.ends_on.localeCompare(a.ends_on))[0]
   const home = <section className="stack">
     {flash && <div className="card" role="status">{flash}</div>}
+    <InstallHint />
     <h1>Oi, {me.name.split(' ')[0]}</h1>
     <div className="card">{current
       ? <>Plano {current.plan_name} ativo até {br(current.ends_on)}.<br /><span className="m">Faltam {Math.round((Date.parse(current.ends_on) - Date.parse(today())) / 864e5)} dias.</span></>
@@ -70,7 +73,7 @@ export default function StudentHome() {
     </>}
   </section>
   return <>
-    {tab === 'Treinos' ? home : <section className="stack"><h1>Seu progresso</h1><Progress studentId={me.id} editable /></section>}
-    <nav className="tabs">{['Treinos', 'Progresso'].map(t => <button key={t} className={tab === t ? 'pri' : ''} onClick={() => { setTab(t); setPlanId(null); setFlash('') }}>{t}</button>)}</nav>
+    {tab === 'Treinos' ? home : tab === 'Conta' ? <Account /> : <section className="stack"><h1>Seu progresso</h1><Progress studentId={me.id} editable /></section>}
+    <nav className="tabs">{['Treinos', 'Progresso', 'Conta'].map(t => <button key={t} className={tab === t ? 'pri' : ''} onClick={() => { setTab(t); setPlanId(null); setFlash('') }}>{t}</button>)}</nav>
   </>
 }
