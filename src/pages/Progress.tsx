@@ -7,7 +7,7 @@ const dm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`
 const fmt = (n: number) => (n > 0 ? '+' : '') + n.toFixed(1).replace('.', ',')
 type Pt = { x: string; y: number }
 
-function Chart({ pts, unit }: { pts: Pt[]; unit: string }) {
+export function Chart({ pts, unit }: { pts: Pt[]; unit: string }) {
   const gid = useId().replace(/:/g, '')
   if (pts.length < 2) return <p className="m">Ainda há poucos registros para desenhar o gráfico.</p>
   const W = 300, H = 120, P = 16, ys = pts.map(p => p.y), lo = Math.min(...ys), span = Math.max(...ys) - lo || 1

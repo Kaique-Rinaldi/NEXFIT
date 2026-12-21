@@ -18,6 +18,7 @@ export default function App() {
   const [tab, setTab] = useState('Início')
   const [admin, setAdmin] = useState<boolean | null>(null)
   const [blocked, setBlocked] = useState(false)
+  const [focus, setFocus] = useState('')
   const [consented, setConsented] = useState<boolean | null>(null)
   const [hash, setHash] = useState(location.hash)
   const [setPw, setSetPw] = useState(() => /type=(invite|recovery)/.test(location.hash))
@@ -59,7 +60,7 @@ export default function App() {
       {role === 'erro' && <p>Não foi possível carregar seu perfil. Entre novamente.</p>}
       {role === 'student' && <StudentHome />}
       {role === 'personal' && <>
-        {tab === 'Início' ? <Dashboard /> : tab === 'Alunos' ? <Students uid={uid} /> : tab === 'Treinos' ? <Workouts uid={uid} /> : <Exercises uid={uid} />}
+        {tab === 'Início' ? <Dashboard go={id => { setFocus(id); setTab('Alunos') }} /> : tab === 'Alunos' ? <Students uid={uid} focus={focus} onFocusUsed={() => setFocus('')} /> : tab === 'Treinos' ? <Workouts uid={uid} /> : <Exercises uid={uid} />}
         <nav className="tabs">
           {['Início', 'Alunos', 'Treinos', 'Exercícios'].map(t => <button key={t} className={`flex-1 ${tab === t ? 'pri' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
         </nav>

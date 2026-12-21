@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { db, today, br } from '../lib/supabase'
 import Progress from './Progress'
+import Assessments from './Assessments'
+import Attendance from './Attendance'
 import { type Student, status, lastEnd, Tag, Avatar } from '../ui'
 
-export default function Students({ uid }: { uid: string }) {
+export default function Students({ uid, focus, onFocusUsed }: { uid: string; focus?: string; onFocusUsed?: () => void }) {
   const [list, setList] = useState<Student[]>([])
   const [view, setView] = useState('list') // 'list', 'new' ou id do aluno
   const [q, setQ] = useState('')
@@ -17,6 +19,7 @@ export default function Students({ uid }: { uid: string }) {
     else setList(data as Student[])
   }
   useEffect(() => { load() }, [])
+  useEffect(() => { if (focus && list.some(s => s.id === focus)) { setView(focus); onFocusUsed?.() } }, [focus, list])
   const open = (v: string) => { setView(v); setMsg(''); scrollTo(0, 0) }
 
   async function submit(e: FormEvent<HTMLFormElement>, table: string, extra: object) {
@@ -100,6 +103,8 @@ export default function Students({ uid }: { uid: string }) {
       <label className="m">Vencimento<input name="ends_on" type="date" required /></label>
       <button className="pri big" disabled={busy}>Confirmar pagamento</button>
     </form>
+    <h2>Presença</h2><Attendance studentId={student.id} />
+    <h2>Avaliação física</h2><Assessments studentId={student.id} />
     <h2>Progresso do aluno</h2><Progress studentId={student.id} />
     <h2>Histórico de renovações</h2>
     {!student.student_subscriptions.length && <p className="m">Nenhum pagamento registrado.</p>}
