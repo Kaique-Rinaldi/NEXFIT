@@ -18,10 +18,12 @@ export default function StudentHome() {
   const [tab, setTab] = useState('Treinos')
   const [run, setRun] = useState(false)
   const [flash, setFlash] = useState('')
+  const [next, setNext] = useState<string | null>(null)
   useEffect(() => {
     db.from('students').select('id, name, archived_at, student_subscriptions(*)').maybeSingle().then(r => setMe(r.data))
     db.from('training_plans').select('id,name,modality,training_plan_items(*)').order('name').then(r => setPlans((r.data as Plan[]) ?? []))
   }, [])
+  useEffect(() => { db.from('appointments').select('starts_at').eq('status', 'scheduled').gte('starts_at', new Date().toISOString()).order('starts_at').limit(1).then(r => setNext(r.data?.[0]?.starts_at ?? null)) }, [])
   if (me === undefined) return <p>Carregando…</p>
   if (!me) return <p>Seu cadastro ainda não está ligado a um professor.</p>
 
@@ -59,6 +61,7 @@ export default function StudentHome() {
   const home = <section className="stack">
     {flash && <div className="card" role="status">{flash}</div>}
     <InstallHint />
+    {next && <div className="card">Próximo atendimento: <b>{new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(next))}</b></div>}
     <h1>Oi, {me.name.split(' ')[0]}</h1>
     <div className="card">{current
       ? <>Plano {current.plan_name} ativo até {br(current.ends_on)}.<br /><span className="m">Faltam {Math.round((Date.parse(current.ends_on) - Date.parse(today())) / 864e5)} dias.</span></>
