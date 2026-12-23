@@ -4,9 +4,10 @@ import { Video, Anim } from '../ui'
 import Run from './Run'
 import Progress from './Progress'
 import Account from './Account'
+import { METHODS } from '../methods'
 import InstallHint from '../InstallHint'
 
-type Item = { id: string; position: number; name: string; category: string; instructions: string; video_url: string; sets: number | null; reps: number | null; load_kg: number | null; rest_s: number | null; duration_min: number | null; notes: string }
+type Item = { id: string; position: number; name: string; category: string; instructions: string; video_url: string; sets: number | null; reps: number | null; load_kg: number | null; rest_s: number | null; duration_min: number | null; notes: string; method?: string; group_no?: number | null }
 type Plan = { id: string; name: string; modality: string; training_plan_items: Item[] }
 const plain = { display: 'flex', gap: 12, alignItems: 'center', width: '100%', textAlign: 'left', border: 0, background: 'none', padding: 0 } as const
 
@@ -18,12 +19,10 @@ export default function StudentHome() {
   const [tab, setTab] = useState('Treinos')
   const [run, setRun] = useState(false)
   const [flash, setFlash] = useState('')
-  const [next, setNext] = useState<string | null>(null)
   useEffect(() => {
     db.from('students').select('id, name, archived_at, student_subscriptions(*)').maybeSingle().then(r => setMe(r.data))
     db.from('training_plans').select('id,name,modality,training_plan_items(*)').order('name').then(r => setPlans((r.data as Plan[]) ?? []))
   }, [])
-  useEffect(() => { db.from('appointments').select('starts_at').eq('status', 'scheduled').gte('starts_at', new Date().toISOString()).order('starts_at').limit(1).then(r => setNext(r.data?.[0]?.starts_at ?? null)) }, [])
   if (me === undefined) return <p>Carregando…</p>
   if (!me) return <p>Seu cadastro ainda não está ligado a um professor.</p>
 
@@ -41,7 +40,7 @@ export default function StudentHome() {
           <button style={plain} aria-expanded={open} onClick={() => setOpenId(open ? null : x.id)}>
             <div className="mini"><Anim name={x.name} category={x.category} /></div>
             <div style={{ flex: 1 }}>
-              <b>{i + 1}. {x.name}</b>
+              <b>{i + 1}. {x.name}</b>{x.method && x.method !== 'tradicional' && <span className="tag Fut" style={{ marginLeft: 6 }}>{METHODS[x.method]}</span>}{x.group_no != null && <span className="tag Fut" style={{ marginLeft: 6 }}>Em sequência</span>}
               <div className="m">{x.duration_min ? `${x.duration_min} minutos` : `${x.sets} séries × ${x.reps} repetições`}{x.load_kg ? `, ${x.load_kg} kg` : ''}{x.rest_s ? `, descanso ${x.rest_s} s` : ''}</div>
             </div>
             <span aria-hidden>{open ? '▲' : '▼'}</span>
@@ -61,7 +60,6 @@ export default function StudentHome() {
   const home = <section className="stack">
     {flash && <div className="card" role="status">{flash}</div>}
     <InstallHint />
-    {next && <div className="card">Próximo atendimento: <b>{new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(next))}</b></div>}
     <h1>Oi, {me.name.split(' ')[0]}</h1>
     <div className="card">{current
       ? <>Plano {current.plan_name} ativo até {br(current.ends_on)}.<br /><span className="m">Faltam {Math.round((Date.parse(current.ends_on) - Date.parse(today())) / 864e5)} dias.</span></>

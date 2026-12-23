@@ -5,7 +5,6 @@ import Login from './pages/Login'
 import SetPassword from './pages/SetPassword'
 import Admin from './pages/Admin'
 import Finance from './pages/Finance'
-import Agenda from './pages/Agenda'
 import Legal, { TERMS_VERSION } from './pages/Legal'
 import Consent from './pages/Consent'
 import Students from './pages/Students'
@@ -62,9 +61,9 @@ export default function App() {
       {role === 'erro' && <p>Não foi possível carregar seu perfil. Entre novamente.</p>}
       {role === 'student' && <StudentHome />}
       {role === 'personal' && <>
-        {tab === 'Início' ? <Dashboard go={id => { setFocus(id); setTab('Alunos') }} /> : tab === 'Alunos' ? <Students uid={uid} focus={focus} onFocusUsed={() => setFocus('')} /> : tab === 'Treinos' ? <Workouts uid={uid} /> : tab === 'Financeiro' ? <Finance uid={uid} /> : tab === 'Agenda' ? <Agenda uid={uid} /> : tab === 'Mais' ? <section className="stack"><h1>Mais</h1>{['Exercícios', 'Financeiro'].map(t => <button key={t} className="big" onClick={() => setTab(t)}>{t}</button>)}</section> : <Exercises uid={uid} />}
+        {tab === 'Início' ? <Dashboard go={id => { setFocus(id); setTab('Alunos') }} /> : tab === 'Alunos' ? <Students uid={uid} focus={focus} onFocusUsed={() => setFocus('')} /> : tab === 'Treinos' ? <Workouts uid={uid} /> : tab === 'Financeiro' ? <Finance uid={uid} /> : <Exercises uid={uid} />}
         <nav className="tabs">
-          {['Início', 'Alunos', 'Agenda', 'Treinos', 'Mais'].map(t => <button key={t} className={`flex-1 ${tab === t || (t === 'Mais' && ['Exercícios', 'Financeiro'].includes(tab)) ? 'pri' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
+          {['Início', 'Alunos', 'Treinos', 'Exercícios', 'Financeiro'].map(t => <button key={t} className={`flex-1 ${tab === t ? 'pri' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
         </nav>
       </>}
     </main>
