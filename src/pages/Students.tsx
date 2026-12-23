@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { db, today, br } from '../lib/supabase'
+import { db, today, br, SITE_URL } from '../lib/supabase'
 import Progress from './Progress'
 import Assessments from './Assessments'
 import Attendance from './Attendance'
@@ -13,12 +13,13 @@ export default function Students({ uid, focus, onFocusUsed }: { uid: string; foc
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [edit, setEdit] = useState(false)
+  const [plans, setPlans] = useState<{ id: string; name: string; price: number; months: number }[]>([])
   async function load() {
     const { data, error } = await db.from('students').select('*, student_subscriptions(*)').order('name')
     if (error) setMsg('Erro ao carregar alunos.')
     else setList(data as Student[])
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load(); db.from('student_plans').select('id,name,price,months').eq('active', true).order('name').then(r => setPlans(r.data ?? [])) }, [])
   useEffect(() => { if (focus && list.some(s => s.id === focus)) { setView(focus); onFocusUsed?.() } }, [focus, list])
   const open = (v: string) => { setView(v); setMsg(''); scrollTo(0, 0) }
 
@@ -26,6 +27,7 @@ export default function Students({ uid, focus, onFocusUsed }: { uid: string; foc
     e.preventDefault()
     const form = e.currentTarget
     const values: Record<string, unknown> = Object.fromEntries(new FormData(form))
+    if (table === 'student_subscriptions') { if (!values.plan_id) delete values.plan_id; if (!values.method) delete values.method }
     if (table === 'students') {
       values.cpf = String(values.cpf).replace(/\D/g, '')
       values.email = String(values.email).trim().toLowerCase()
@@ -41,9 +43,16 @@ export default function Students({ uid, focus, onFocusUsed }: { uid: string; foc
     setMsg(table === 'students' ? 'Aluno cadastrado.' : 'Pagamento registrado.')
   }
 
+  function pickPlan(e: React.ChangeEvent<HTMLSelectElement>) {
+    const p = plans.find(x => x.id === e.target.value), f = e.target.form!
+    if (!p) return
+    const el = (n: string) => f.elements.namedItem(n) as HTMLInputElement
+    el('plan_name').value = p.name; el('amount').value = String(p.price)
+    const d = new Date(el('starts_on').value + 'T12:00:00'); d.setMonth(d.getMonth() + p.months); el('ends_on').value = d.toISOString().slice(0, 10)
+  }
   async function invite(s: Student) {
     setBusy(true); setMsg('')
-    const { data, error } = await db.functions.invoke('invite-student', { body: { student_id: s.id, redirect_to: location.origin } })
+    const { data, error } = await db.functions.invoke('invite-student', { body: { student_id: s.id, redirect_to: SITE_URL } })
     setBusy(false)
     if (error) { const b = await (error as any).context?.json?.().catch(() => null); return setMsg(b?.error ?? 'Não foi possível enviar o convite.') }
     setMsg(data?.ok ? `Convite enviado para ${s.email}.` : 'Não foi possível enviar o convite.')
@@ -96,7 +105,9 @@ export default function Students({ uid, focus, onFocusUsed }: { uid: string; foc
     </div>
     <form className="card stack" onSubmit={e => submit(e, 'student_subscriptions', { student_id: student.id })}>
       <h3>Registrar pagamento</h3>
-      <label className="m">Plano<input name="plan_name" defaultValue="Mensal" required /></label>
+      <label className="m">Plano cadastrado<select name="plan_id" defaultValue="" onChange={pickPlan}><option value="">Personalizado</option>{plans.map(p => <option key={p.id} value={p.id}>{p.name} (R$ {p.price}, {p.months} {p.months > 1 ? 'meses' : 'mês'})</option>)}</select></label>
+      <label className="m">Nome do plano<input name="plan_name" defaultValue="Mensal" required /></label>
+      <label className="m">Forma de pagamento<select name="method" defaultValue=""><option value="">Não informada</option><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option><option value="transferencia">Transferência</option><option value="outro">Outro</option></select></label>
       <label className="m">Valor (R$)<input name="amount" type="number" step="0.01" min="0" required /></label>
       <label className="m">Data do pagamento<input name="paid_at" type="date" defaultValue={today()} required /></label>
       <label className="m">Início<input name="starts_on" type="date" defaultValue={today()} required /></label>

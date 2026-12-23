@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { db } from '../lib/supabase'
+import { db, LINK_ERROR, SITE_URL } from '../lib/supabase'
 
 export default function Login() {
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useState(LINK_ERROR)
   const [busy, setBusy] = useState(false)
   const [forgot, setForgot] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -12,7 +12,7 @@ export default function Login() {
     setBusy(true); setMsg('')
     if (forgot) {
       if (!id.includes('@')) { setBusy(false); return setMsg('Para recuperar a senha, informe o e-mail cadastrado.') }
-      await db.auth.resetPasswordForEmail(id, { redirectTo: location.origin })
+      await db.auth.resetPasswordForEmail(id, { redirectTo: SITE_URL })
       setBusy(false)
       return setMsg('Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.')
     }

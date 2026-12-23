@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { db } from './lib/supabase'
+import { db, ARRIVED_BY_LINK } from './lib/supabase'
 import Login from './pages/Login'
 import SetPassword from './pages/SetPassword'
 import Admin from './pages/Admin'
+import Finance from './pages/Finance'
 import Legal, { TERMS_VERSION } from './pages/Legal'
 import Consent from './pages/Consent'
 import Students from './pages/Students'
@@ -21,7 +22,7 @@ export default function App() {
   const [focus, setFocus] = useState('')
   const [consented, setConsented] = useState<boolean | null>(null)
   const [hash, setHash] = useState(location.hash)
-  const [setPw, setSetPw] = useState(() => /type=(invite|recovery)/.test(location.hash))
+  const [setPw, setSetPw] = useState(ARRIVED_BY_LINK)
   useEffect(() => {
     db.auth.getSession().then(({ data }) => setSession(data.session))
     const { data } = db.auth.onAuthStateChange((_, s) => setSession(s))
@@ -60,9 +61,9 @@ export default function App() {
       {role === 'erro' && <p>Não foi possível carregar seu perfil. Entre novamente.</p>}
       {role === 'student' && <StudentHome />}
       {role === 'personal' && <>
-        {tab === 'Início' ? <Dashboard go={id => { setFocus(id); setTab('Alunos') }} /> : tab === 'Alunos' ? <Students uid={uid} focus={focus} onFocusUsed={() => setFocus('')} /> : tab === 'Treinos' ? <Workouts uid={uid} /> : <Exercises uid={uid} />}
+        {tab === 'Início' ? <Dashboard go={id => { setFocus(id); setTab('Alunos') }} /> : tab === 'Alunos' ? <Students uid={uid} focus={focus} onFocusUsed={() => setFocus('')} /> : tab === 'Treinos' ? <Workouts uid={uid} /> : tab === 'Financeiro' ? <Finance uid={uid} /> : <Exercises uid={uid} />}
         <nav className="tabs">
-          {['Início', 'Alunos', 'Treinos', 'Exercícios'].map(t => <button key={t} className={`flex-1 ${tab === t ? 'pri' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
+          {['Início', 'Alunos', 'Treinos', 'Exercícios', 'Financeiro'].map(t => <button key={t} className={`flex-1 ${tab === t ? 'pri' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
         </nav>
       </>}
     </main>
