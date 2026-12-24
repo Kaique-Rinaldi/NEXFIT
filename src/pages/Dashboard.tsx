@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { db, br, today } from '../lib/supabase'
+import { useSub, has, Locked } from '../sub'
+import Subscription from './Subscription'
 import { type Student, status, lastEnd, Tag, Avatar } from '../ui'
 
 type Sess = { student_id: string; started_at: string }
@@ -12,6 +14,7 @@ export default function Dashboard({ go }: { go: (id: string) => void }) {
   const [plans, setPlans] = useState(0)
   const [limit, setLimit] = useState(() => Number(localStorage.getItem('nx-idle')) || 7)
   const [error, setError] = useState(false)
+  const { sub } = useSub()
   useEffect(() => {
     db.from('students').select('*, student_subscriptions(*)').then(r => r.error ? setError(true) : setList((r.data as Student[]).filter(s => !s.archived_at)))
     db.from('workout_sessions').select('student_id,started_at').eq('status', 'completed').gte('started_at', new Date(Date.now() - 28 * DAY).toISOString()).then(r => r.error ? setError(true) : setSess(r.data as Sess[]))
@@ -44,17 +47,20 @@ export default function Dashboard({ go }: { go: (id: string) => void }) {
   return <section>
     <h1>Olá, professor</h1>
     <p className="m mb-4">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'America/Sao_Paulo' }).format(new Date())}</p>
-    <div className="kpi">
+    <Subscription />
+    <div className="kpi" style={{ marginTop: 14 }}>
       {[['Alunos', list.length], ['Ativos', live.length], ['Inativos', count('Vencido', 'Sem plano')], ['Treinos na semana', week],
         ['Treinaram em 14 dias', `${retention}%`], ['Vencem em 7 dias', count('Vencendo')], ['Treinos montados', plans], ['Alertas', alerts.length]]
         .map(([label, n]) => <div key={label}><span className="n">{n}</span><span className="m">{label}</span></div>)}
     </div>
+    {has(sub, 'alertas') ? <>
     <div className="row sp" style={{ marginTop: 22 }}><h2 style={{ margin: 0 }}>Alertas</h2>
       <select style={{ width: 'auto' }} value={limit} aria-label="Dias sem treinar" onChange={e => { localStorage.setItem('nx-idle', e.target.value); setLimit(Number(e.target.value)) }}>
         {[3, 5, 7, 10, 14].map(n => <option key={n} value={n}>Avisar após {n} dias</option>)}</select></div>
     {!alerts.length && <p className="m" style={{ marginTop: 10 }}>Nenhum alerta no momento.</p>}
     {alerts.map((a, i) => <button key={i} className="li" style={{ width: '100%', textAlign: 'left', border: 0, borderBottom: '1px solid #222c40', borderRadius: 0, background: 'none', padding: '11px 0' }} onClick={() => go(a.id)}>
       <span><span style={{ color: a.level === 'hot' ? '#fda4af' : '#fcd34d' }}>●</span> {a.text}</span><span className="m">Ver ›</span></button>)}
+    </> : <div style={{ marginTop: 22 }}><Locked feature="alertas" /></div>}
     <h2>Situação dos acessos</h2>
     <div className="card">
       <div className="row" style={{ gap: 2, flexWrap: 'nowrap', height: 12 }}>{bars.map(([k, c]) => count(k) ? <div key={k} style={{ flex: count(k), background: c, height: '100%', borderRadius: 4 }} /> : null)}</div>

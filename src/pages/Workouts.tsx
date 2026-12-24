@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { db } from '../lib/supabase'
 import { fetchAll, type Ex, Anim } from '../ui'
-import { METHODS, buildRows, groupName } from '../methods'
+import { METHODS, buildRows } from '../methods'
+import { useSub, has, Locked } from '../sub'
 
 type P = { r2: string; l2: string; drops: string; pct: string }
 type Item = Ex & Record<'sets' | 'reps' | 'rest_s' | 'duration_min' | 'load_kg' | 'notes', string> & { method: string; join: boolean; p: P }
@@ -35,6 +36,8 @@ export default function Workouts({ uid }: { uid: string }) {
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const { sub } = useSub()
+  const adv = has(sub, 'metodos')
   const SEL = 'id,name,modality,category,version,training_plan_items(id),training_assignments(students(name))'
   const load = async () => {
     const [a, b] = await Promise.all([db.from('training_plans').select(SEL).eq('is_template', false).order('created_at', { ascending: false }), db.from('training_plans').select(SEL).eq('is_template', true).order('name')])
@@ -68,7 +71,7 @@ export default function Workouts({ uid }: { uid: string }) {
     const items = payload(x); setBusy(true)
     if (x.id) {
       const { error } = await db.rpc('update_plan', { p_id: x.id, p_name: x.name.trim(), p_category: x.category.trim(), p_items: items })
-      setBusy(false); if (error) return setMsg('Não foi possível salvar as alterações.')
+      setBusy(false); if (error) return setMsg(error.message.includes('não estão disponíveis') ? error.message : 'Não foi possível salvar as alterações.')
       setD(null); setMsg('Treino atualizado. A versão anterior foi guardada.'); return load()
     }
     const p = await db.from('training_plans').insert({ name: x.name.trim(), modality: x.modality, personal_id: uid, category: x.category.trim(), is_template: x.template }).select('id').single()
@@ -103,8 +106,8 @@ export default function Workouts({ uid }: { uid: string }) {
       {!d.items.length && <p className="m">Pesquise abaixo e toque em Adicionar.</p>}
       {d.items.map((x, i) => <div className="card stack" key={i} style={x.join ? { marginLeft: 14, borderLeft: '3px solid #3B82F6' } : undefined}>
         <div className="row sp"><h3>{i + 1}. {x.name}</h3><div className="row"><button onClick={() => move(i, i - 1)}>↑</button><button onClick={() => move(i, i + 1)}>↓</button><button onClick={() => upd({ items: d.items.filter((_, j) => j !== i) })}>Remover</button></div></div>
-        {!fut && i > 0 && <label className="row m" style={{ flexWrap: 'nowrap' }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={x.join} onChange={e => edit(i, { join: e.target.checked })} /> Fazer em sequência com o exercício anterior (bi-set, tri-set ou circuito)</label>}
-        {!fut && <select value={x.method} onChange={e => edit(i, { method: e.target.value })}>{Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
+        {!fut && adv && i > 0 && <label className="row m" style={{ flexWrap: 'nowrap' }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={x.join} onChange={e => edit(i, { join: e.target.checked })} /> Fazer em sequência com o exercício anterior (bi-set, tri-set ou circuito)</label>}
+        {!fut && adv && <select value={x.method} onChange={e => edit(i, { method: e.target.value })}>{Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
         {fut ? <div className="row">{num(i, 'duration_min', 'Minutos')}</div> : <>
           <div className="row" style={{ flexWrap: 'nowrap' }}>{num(i, 'sets', 'Séries')}{num(i, 'reps', x.method.startsWith('piramide') ? 'Reps iniciais' : 'Repetições')}
             <label className="m" style={{ flex: 1 }}>{x.method.startsWith('piramide') ? 'Carga inicial' : 'Carga (kg)'}<input type="number" min="0" step="0.5" value={x.load_kg} onChange={e => edit(i, { load_kg: e.target.value })} /></label></div>
@@ -130,15 +133,15 @@ export default function Workouts({ uid }: { uid: string }) {
   const card = (r: Row, tpl: boolean) => <div className="card stack" key={r.id}>
     <div><h3>{r.name}</h3><p className="m">{r.modality}, {r.training_plan_items.length} exercícios, versão {r.version}{tpl && r.category ? `, ${r.category}` : ''}{!tpl && <><br />Alunos: {r.training_assignments.map(a => a.students?.name).filter(Boolean).join(', ') || 'nenhum'}</>}</p></div>
     <div className="row">{tpl && <button className="pri" onClick={() => open(r, 'use')}>Usar modelo</button>}<button onClick={() => open(r, 'edit')}>Editar</button>
-      <button onClick={() => copy(r, tpl ? `${r.name} (cópia)` : `${r.name} (modelo)`)}>{tpl ? 'Duplicar' : 'Salvar como modelo'}</button><button onClick={() => remove(r)}>Excluir</button></div></div>
+      <button disabled={!tpl && !adv} onClick={() => copy(r, tpl ? `${r.name} (cópia)` : `${r.name} (modelo)`)}>{tpl ? 'Duplicar' : 'Salvar como modelo'}</button><button onClick={() => remove(r)}>Excluir</button></div></div>
   return <section className="stack">
     <h1>Treinos</h1>
-    <div className="row"><button className="pri" onClick={() => { setD(blank()); setVersions([]); setMsg(''); setQ('') }}>Montar novo treino</button><button onClick={() => { setD(blank(true)); setVersions([]); setMsg(''); setQ('') }}>Novo modelo</button></div>
+    <div className="row"><button className="pri" onClick={() => { setD(blank()); setVersions([]); setMsg(''); setQ('') }}>Montar novo treino</button><button disabled={!adv} onClick={() => { setD(blank(true)); setVersions([]); setMsg(''); setQ('') }}>Novo modelo</button></div>
     {msg && <p role="status" className="card">{msg}</p>}
     {!plans.length && <p className="m">Nenhum treino montado ainda.</p>}
     {plans.map(r => card(r, false))}
     <h2>Modelos</h2>
-    {!tpls.length && <p className="m">Nenhum modelo. Use "Salvar como modelo" em um treino ou crie um novo.</p>}
-    {tpls.map(r => card(r, true))}
+    {!adv ? <Locked feature="metodos" /> : <>{!tpls.length && <p className="m">Nenhum modelo. Use "Salvar como modelo" em um treino ou crie um novo.</p>}
+    {tpls.map(r => card(r, true))}</>}
   </section>
 }
